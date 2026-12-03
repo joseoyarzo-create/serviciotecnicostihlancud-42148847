@@ -29,6 +29,7 @@ export type Database = {
           telefono: string
           updated_at: string
         }
+        ComputedFields: never
         Insert: {
           cliente_nombre?: string
           created_at?: string
@@ -76,6 +77,7 @@ export type Database = {
           puntos: number
           telefono: string | null
         }
+        ComputedFields: never
         Insert: {
           created_at?: string
           direccion?: string | null
@@ -100,6 +102,7 @@ export type Database = {
           valor: boolean | null
           valor_numerico: number | null
         }
+        ComputedFields: never
         Insert: {
           id: string
           valor?: boolean | null
@@ -117,6 +120,7 @@ export type Database = {
           id: string
           valor: number
         }
+        ComputedFields: never
         Insert: {
           id?: string
           valor?: number
@@ -151,6 +155,7 @@ export type Database = {
           whatsapp_notificado: boolean
           whatsapp_notificado_at: string | null
         }
+        ComputedFields: never
         Insert: {
           boleta_fisica?: string | null
           cliente_direccion?: string | null
@@ -205,6 +210,7 @@ export type Database = {
           id: string
           nombre: string
         }
+        ComputedFields: never
         Insert: {
           created_at?: string
           id?: string
@@ -233,6 +239,7 @@ export type Database = {
           solicitud_id: string
           updated_at: string
         }
+        ComputedFields: never
         Insert: {
           cadena?: boolean
           cliente_id?: string | null
@@ -288,6 +295,7 @@ export type Database = {
           nombre: string
           precio: number
         }
+        ComputedFields: never
         Insert: {
           codigo: string
           created_at?: string
