@@ -9,6 +9,7 @@ import { Badge } from '@/components/ui/badge';
 import { useToast } from '@/hooks/use-toast';
 import Header from '@/components/Header';
 import FichaQrButton from '@/components/FichaQrButton';
+import CentroAvisos from '@/components/CentroAvisos';
 import { FileText, Package, Users, Wrench, Plus, Download, Trash2, Clock, FileDown, Printer, Search, Edit, CheckCircle, RotateCcw, Bell, ChevronDown, ChevronUp } from 'lucide-react';
 import { buildWhatsAppUrl, mensajeEquipoListo, mensajeRecordatorioRetiro } from '@/lib/whatsapp';
 import stihlLogo from '@/assets/stihl-logo.jpg';
@@ -35,44 +36,28 @@ const WA_ICON = (
   </svg>
 );
 
-const PendientesRetiro = ({ fichas }: { fichas: import('@/types').FichaTecnica[] }) => {
-  const [open, setOpen] = useState(false);
+const FECHA_CORTE = new Date('2026-05-20');
+const filtrarPendientes = (fichas: import('@/types').FichaTecnica[]) => {
   const hoy = new Date();
-
-  const FECHA_CORTE = new Date('2026-05-20');
-  const pendientes = fichas.filter((f) => {
+  return fichas.filter((f) => {
     if (f.estado === 'ENTREGADA') return false;
     const ingreso = new Date(f.fechaIngreso);
     if (ingreso < FECHA_CORTE) return false;
     return differenceInDays(hoy, ingreso) >= 7;
   });
+};
 
-  if (pendientes.length === 0) return null;
+const PendientesRetiro = ({ fichas }: { fichas: import('@/types').FichaTecnica[] }) => {
+  const open = true;
+  const hoy = new Date();
+  const pendientes = filtrarPendientes(fichas);
+  if (pendientes.length === 0) return <p className="text-sm text-muted-foreground p-2">No hay recordatorios.</p>;
 
   return (
-    <section className="mb-8 animate-fade-in" style={{ animationDelay: '0.35s' }}>
-      <button
-        onClick={() => setOpen((o) => !o)}
-        className="w-full flex items-center justify-between rounded-xl border-2 border-orange-300 bg-orange-50 px-4 py-3 text-left hover:bg-orange-100 transition-colors"
-      >
-        <div className="flex items-center gap-2">
-          <Bell className="h-5 w-5 text-orange-600" />
-          <span className="text-base font-bold text-orange-800">
-            Recordatorios de Retiro Pendiente
-          </span>
-          <span className="bg-orange-500 text-white text-xs font-bold rounded-full px-2 py-0.5">
-            {pendientes.length}
-          </span>
-        </div>
-        {open ? (
-          <ChevronUp className="h-5 w-5 text-orange-600 shrink-0" />
-        ) : (
-          <ChevronDown className="h-5 w-5 text-orange-600 shrink-0" />
-        )}
-      </button>
+    <section>
 
       {open && (
-        <div className="border-2 border-t-0 border-orange-300 rounded-b-xl bg-orange-50 p-3 space-y-2">
+        <div className="space-y-2">
           {pendientes.map((ficha) => {
             const dias = differenceInDays(hoy, new Date(ficha.fechaIngreso));
             return (
@@ -319,7 +304,7 @@ const Index = () => {
         </section>
 
         {/* Pendientes de Retiro */}
-        <PendientesRetiro fichas={allFichas} />
+        <CentroAvisos recordatorios={<PendientesRetiro fichas={allFichas} />} totalRecordatorios={filtrarPendientes(allFichas).length} />
 
         {/* Quick Actions */}
         <section className="flex flex-wrap gap-3 mb-6">

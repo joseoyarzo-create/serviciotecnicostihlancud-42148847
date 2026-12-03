@@ -1,0 +1,11 @@
+{
+  "name": "bot-whatsapp-taller",
+  "private": true,
+  "type": "module",
+  "scripts": { "start": "node bot.js" },
+  "dependencies": {
+    "@supabase/supabase-js": "^2.45.0",
+    "qrcode-terminal": "^0.12.0",
+    "whatsapp-web.js": "^1.26.0"
+  }
+}
