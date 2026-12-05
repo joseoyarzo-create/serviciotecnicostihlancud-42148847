@@ -4,7 +4,8 @@ import { supabase } from '@/integrations/supabase/client';
 import { Button } from '@/components/ui/button';
 import { Switch } from '@/components/ui/switch';
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs';
-import { Bell, ChevronDown, ChevronUp, RotateCcw, Edit, Send } from 'lucide-react';
+import { Bell, ChevronDown, ChevronUp, RotateCcw, Edit, Send, Check } from 'lucide-react';
+import { useToast } from '@/hooks/use-toast';
 import { buildWhatsAppUrl } from '@/lib/whatsapp';
 import { format } from 'date-fns';
 import { es } from 'date-fns/locale';
@@ -20,6 +21,8 @@ export default function CentroAvisos({ recordatorios, totalRecordatorios }: { re
   const [open, setOpen] = useState(false);
   const [avisos, setAvisos] = useState<Aviso[]>([]);
   const [botActivo, setBotActivo] = useState(true);
+  const [manualAbierto, setManualAbierto] = useState<string | null>(null);
+  const { toast } = useToast();
 
   const cargar = useCallback(async () => {
     const { data } = await supabase.from('avisos_whatsapp').select('*').order('created_at', { ascending: false }).limit(50);
@@ -31,17 +34,26 @@ export default function CentroAvisos({ recordatorios, totalRecordatorios }: { re
   useEffect(() => { cargar(); const t = setInterval(cargar, 30000); return () => clearInterval(t); }, [cargar]);
 
   const reintentar = async (id: string) => {
-    await supabase.from('avisos_whatsapp').update({ estado: 'PENDIENTE', error: null }).eq('id', id);
+    const { error } = await supabase.from('avisos_whatsapp').update({ estado: 'PENDIENTE', error: null }).eq('id', id).eq('estado', 'ERROR');
+    if (error) { toast({ title: 'No se pudo reintentar', variant: 'destructive' }); return; }
     cargar();
   };
   const toggleBot = async (v: boolean) => {
     setBotActivo(v);
-    await supabase.from('configuracion').upsert({ id: 'whatsapp_bot_activo', valor: v });
+    const { error } = await supabase.from('configuracion').upsert({ id: 'whatsapp_bot_activo', valor: v });
+    if (error) { setBotActivo(!v); toast({ title: 'No se pudo cambiar el envío automático', variant: 'destructive' }); }
+  };
+  const abrirManual = (a: Aviso) => {
+    window.open(buildWhatsAppUrl(a.telefono, a.mensaje), '_blank', 'noopener,noreferrer');
+    setManualAbierto(a.id);
   };
   const marcarManual = async (a: Aviso) => {
-    window.open(buildWhatsAppUrl(a.telefono, a.mensaje), '_blank', 'noopener,noreferrer');
-    await supabase.from('avisos_whatsapp').update({ estado: 'ENVIADO', enviado_at: new Date().toISOString(), error: 'Enviado a mano' }).eq('id', a.id);
-    await supabase.from('fichas').update({ whatsapp_notificado: true, whatsapp_notificado_at: new Date().toISOString() }).eq('id', a.ficha_id);
+    const ahora = new Date().toISOString();
+    const { data, error } = await supabase.from('avisos_whatsapp').update({ estado: 'ENVIADO', enviado_at: ahora, error: 'Confirmado a mano' }).eq('id', a.id).in('estado', ['PENDIENTE', 'ERROR']).select('id');
+    if (error || !data?.length) { toast({ title: 'No se pudo confirmar', description: 'El aviso puede estar enviándose. Actualice y revise el chat.', variant: 'destructive' }); cargar(); return; }
+    const { error: fichaError } = await supabase.from('fichas').update({ whatsapp_notificado: true, whatsapp_notificado_at: ahora }).eq('id', a.ficha_id);
+    if (fichaError) toast({ title: 'Envío confirmado', description: 'No se pudo actualizar la fecha en la ficha.', variant: 'destructive' });
+    setManualAbierto(null);
     cargar();
   };
 
@@ -83,7 +95,8 @@ export default function CentroAvisos({ recordatorios, totalRecordatorios }: { re
                   </div>
                   <div className="flex gap-1.5 shrink-0">
                     {a.estado === 'ERROR' && <Button size="sm" variant="outline" className="h-8 gap-1" onClick={() => reintentar(a.id)}><RotateCcw className="h-3.5 w-3.5" />Reintentar</Button>}
-                    {a.estado !== 'ENVIADO' && a.telefono && <Button size="sm" variant="outline" className="h-8 gap-1" title="Enviar a mano desde WhatsApp Web" onClick={() => marcarManual(a)}><Send className="h-3.5 w-3.5" />A mano</Button>}
+                    {(a.estado === 'PENDIENTE' || a.estado === 'ERROR') && a.telefono && <Button size="sm" variant="outline" className="h-8 gap-1" title="Abrir WhatsApp; confirme después de enviar" onClick={() => abrirManual(a)}><Send className="h-3.5 w-3.5" />A mano</Button>}
+                    {(a.estado === 'PENDIENTE' || a.estado === 'ERROR') && <Button size="sm" variant="outline" className="h-8" title="Confirmar que ya envió este aviso por WhatsApp" aria-label={`Confirmar envío a ${a.cliente_nombre}`} onClick={() => { if (window.confirm('¿Confirma que ya envió este mensaje por WhatsApp?')) marcarManual(a); }}><Check className="h-3.5 w-3.5" />{manualAbierto === a.id && <span>Confirmar envío</span>}</Button>}
                     <Button size="sm" variant="outline" className="h-8" asChild><Link to={`/ficha-tecnica/${a.ficha_id}`}><Edit className="h-3.5 w-3.5" /></Link></Button>
                   </div>
                 </div>

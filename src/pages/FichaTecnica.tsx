@@ -724,6 +724,8 @@ const FichaTecnicaPage = () => {
                   </SelectTrigger>
                   <SelectContent>
                     <SelectItem value="TALLER">EN TALLER</SelectItem>
+                    <SelectItem value="ESPERA_REPUESTO">ESPERA REPUESTO</SelectItem>
+                    <SelectItem value="LISTO">LISTO PARA RETIRAR</SelectItem>
                     <SelectItem value="ENTREGADA">ENTREGADA</SelectItem>
                   </SelectContent>
                 </Select>

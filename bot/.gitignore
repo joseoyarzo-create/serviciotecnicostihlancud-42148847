@@ -1,0 +1,12 @@
+node_modules/
+sesion/
+.wwebjs_cache/
+comprobantes.json*
+credencial.xml
+vinculado.ok
+detener.flag
+node/
+navegador/
+descarga-node/
+node.zip
+*.log*
