@@ -1,74 +1,96 @@
-// Programa local: envía los avisos "Listo para retirar" pendientes por WhatsApp Web.
+// Programa local de WhatsApp: no depende de Telegram ni de la aplicación abierta.
 import pkg from 'whatsapp-web.js';
 import qrcode from 'qrcode-terminal';
 import { createClient } from '@supabase/supabase-js';
+import { readFileSync, writeFileSync, renameSync, mkdirSync, existsSync } from 'node:fs';
+import { resolve } from 'node:path';
+import { normalizarTelefono, esperar, limiteDiario, contarEnviados, enviarAviso, registrarEnviado } from './worker.js';
 const { Client, LocalAuth } = pkg;
-
 const URL = 'https://bpqqjqeygpqjpykiagtj.supabase.co';
-const KEY = 'eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6ImJwcXFqcWV5Z3BxanB5a2lhZ3RqIiwicm9sZSI6ImFub24iLCJpYXQiOjE3Njc3MTA5MTYsImV4cCI6MjA4MzI4NjkxNn0.tLTvKyE-C81cTEMj96PVchYl_sZHHycTFWeEn5LHflc';
+const KEY = 'sb_publishable_75qTCPaBVyDdZ9vg7CdZIg_LAl3ndQW';
 const USUARIO = process.env.BOT_USUARIO, CLAVE = process.env.BOT_CLAVE;
-const MAX_DIARIO = Number(process.env.BOT_MAX_DIARIO || 40);
-if (!USUARIO || !CLAVE) { console.error('Falta BOT_USUARIO o BOT_CLAVE'); process.exit(1); }
-
+const VINCULAR = process.argv.includes('--vincular');
+const MAX_DIARIO = limiteDiario(process.env.BOT_MAX_DIARIO);
+const base = resolve(process.env.BOT_DATOS || '.');
+mkdirSync(base, { recursive: true });
+const archivo = resolve(base, 'comprobantes.json');
+let comprobantes = {};
+if (existsSync(archivo)) comprobantes = JSON.parse(readFileSync(archivo, 'utf8'));
+function guardar(datos) {
+  writeFileSync(archivo + '.tmp', JSON.stringify(datos), { mode: 0o600 });
+  renameSync(archivo + '.tmp', archivo);
+}
+if (!USUARIO || !CLAVE) { console.error('Ejecute INSTALAR_INICIO_AUTOMATICO.bat para configurar el usuario del taller.'); process.exit(1); }
 const db = createClient(URL, KEY);
-const espera = (ms) => new Promise(r => setTimeout(r, ms));
-const hoy = () => new Date().toISOString().slice(0, 10);
-let enviadosHoy = 0, dia = hoy();
-
-function normalizar(tel) {
-  const d = String(tel || '').replace(/\D/g, '');
-  if (d.startsWith('56') && d.length === 11) return d;
-  if (d.startsWith('9') && d.length === 9) return '56' + d;
-  if (d.length === 8) return '569' + d;
-  return null;
-}
-
 async function login() {
-  const { error } = await db.auth.signInWithPassword({ email: `${USUARIO.toLowerCase()}@taller.local`, password: CLAVE });
-  if (error) throw new Error('No se pudo iniciar sesión en la app: ' + error.message);
+  const { error } = await db.auth.signInWithPassword({ email: `${USUARIO.trim().toLowerCase()}@taller.local`, password: CLAVE });
+  if (error) throw new Error('No se pudo iniciar sesión. Revise el usuario y contraseña de la aplicación.');
 }
-
-const wa = new Client({ authStrategy: new LocalAuth({ dataPath: './sesion' }), puppeteer: { headless: true } });
-wa.on('qr', (qr) => { console.log('Escanee este código con el WhatsApp del local (Dispositivos vinculados):'); qrcode.generate(qr, { small: true }); });
-wa.on('disconnected', (r) => { console.error('WhatsApp desconectado:', r); process.exit(1); });
-
-async function ciclo() {
-  if (dia !== hoy()) { dia = hoy(); enviadosHoy = 0; }
-  const { data: cfg } = await db.from('configuracion').select('valor').eq('id', 'whatsapp_bot_activo').maybeSingle();
-  if (cfg && cfg.valor === false) return;
-  if (enviadosHoy >= MAX_DIARIO) return;
-  const { data: avisos, error } = await db.from('avisos_whatsapp').select('*').eq('estado', 'PENDIENTE').order('created_at').limit(5);
-  if (error) { console.error(error.message); if (/JWT/i.test(error.message)) await login(); return; }
-  for (const a of avisos || []) {
-    // Reserva el aviso para no enviarlo dos veces
-    const { data: tomado } = await db.from('avisos_whatsapp').update({ estado: 'ENVIANDO', intentos: (a.intentos || 0) + 1 }).eq('id', a.id).eq('estado', 'PENDIENTE').select('id');
-    if (!tomado?.length) continue;
-    try {
-      const num = normalizar(a.telefono);
-      if (!num) throw new Error('Teléfono inválido o vacío');
-      const id = await wa.getNumberId(num);
-      if (!id) throw new Error('El número no tiene WhatsApp');
-      await wa.sendMessage(id._serialized, a.mensaje);
-      const ahora = new Date().toISOString();
-      await db.from('avisos_whatsapp').update({ estado: 'ENVIADO', enviado_at: ahora, error: null }).eq('id', a.id);
-      await db.from('fichas').update({ whatsapp_notificado: true, whatsapp_notificado_at: ahora }).eq('id', a.ficha_id);
-      enviadosHoy++;
-      console.log(`Enviado a ${a.cliente_nombre}`);
-    } catch (e) {
-      await db.from('avisos_whatsapp').update({ estado: 'ERROR', error: String(e.message || e).slice(0, 200) }).eq('id', a.id);
-      console.error(`Error con ${a.cliente_nombre}:`, e.message);
-    }
-    await espera(30000 + Math.random() * 60000); // pausa 30–90 s entre mensajes
-    if (enviadosHoy >= MAX_DIARIO) break;
+function comprobar(r) { if (r.error) throw r.error; return r.data; }
+const telefonoVincular = VINCULAR && process.env.BOT_VINCULACION === 'telefono' ? normalizarTelefono(process.env.BOT_TELEFONO) : null;
+if (VINCULAR && process.env.BOT_VINCULACION === 'telefono' && !telefonoVincular) throw new Error('Ingrese el número móvil chileno del WhatsApp del taller.');
+const wa = new Client({
+  authStrategy: new LocalAuth({ dataPath: resolve(base, 'sesion') }),
+  puppeteer: { headless: true },
+  ...(telefonoVincular ? { pairWithPhoneNumber: { phoneNumber: telefonoVincular, showNotification: true, intervalMs: 180000 } } : {}),
+});
+wa.on('qr', qr => {
+  if (!VINCULAR) { console.error('WhatsApp necesita volver a vincularse. Ejecute el instalador.'); process.exit(2); }
+  console.log('En el WhatsApp de la empresa: Dispositivos vinculados > Vincular dispositivo. Escanee este QR:');
+  qrcode.generate(qr, { small: true });
+});
+wa.on('code', code => {
+  if (!VINCULAR) return;
+  console.log(`CÓDIGO DE VINCULACIÓN: ${code.slice(0, 4)}-${code.slice(4)}`);
+  console.log('En el celular: WhatsApp > Dispositivos vinculados > Vincular dispositivo > Vincular con número de teléfono. Introduzca el código mostrado en este PC. No se envía por SMS.');
+});
+wa.on('auth_failure', () => { console.error('No se pudo vincular WhatsApp. Ejecute nuevamente el instalador.'); process.exit(2); });
+wa.on('disconnected', () => { console.error('WhatsApp se desconectó.'); process.exit(2); });
+async function sincronizar() {
+  for (const [id, r] of Object.entries(comprobantes)) {
+    // Mantener comprobantes locales incluso después de sincronizar: protege reintentos y reinicios.
+    const aviso = comprobar(await db.from('avisos_whatsapp').select('id, estado').eq('id', id).maybeSingle());
+    if (aviso && aviso.estado !== 'ENVIADO') await registrarEnviado(db, { id, ficha_id: r.ficha_id }, r.enviado_at);
+    else if (aviso) comprobar(await db.from('fichas').update({ whatsapp_notificado: true, whatsapp_notificado_at: r.enviado_at }).eq('id', r.ficha_id).eq('whatsapp_notificado', false));
   }
 }
-
+async function ciclo() {
+  await sincronizar();
+  const avisos = comprobar(await db.from('avisos_whatsapp').select('*').eq('estado', 'PENDIENTE').order('created_at').limit(5)) || [];
+  for (const aviso of avisos) {
+    // Volver a comprobar la pausa y el límite entre cada mensaje.
+    const cfg = comprobar(await db.from('configuracion').select('valor').eq('id', 'whatsapp_bot_activo').maybeSingle());
+    if (cfg?.valor === false) return;
+    const recientes = comprobar(await db.from('avisos_whatsapp').select('id, enviado_at').eq('estado', 'ENVIADO').gte('enviado_at', new Date(Date.now() - 48 * 3600000).toISOString())) || [];
+    if (contarEnviados(recientes, comprobantes) >= MAX_DIARIO) return;
+    const enviado = await enviarAviso({ db, wa, aviso, comprobantes, guardar });
+    if (enviado) {
+      console.log('Aviso enviado y registrado.');
+      await esperar(30000 + Math.random() * 60000);
+    }
+  }
+}
 wa.on('ready', async () => {
-  console.log('WhatsApp listo. Revisando avisos cada minuto…');
-  // Avisos que quedaron a medias si el programa se cerró
-  await db.from('avisos_whatsapp').update({ estado: 'PENDIENTE' }).eq('estado', 'ENVIANDO');
-  for (;;) { try { await ciclo(); } catch (e) { console.error(e.message); } await espera(60000); }
+  try {
+    if (VINCULAR) {
+      writeFileSync(resolve(base, 'vinculado.ok'), new Date().toISOString());
+      console.log('WhatsApp vinculado correctamente.');
+      await wa.destroy();
+      await db.auth.signOut();
+      process.exit(0);
+    }
+    await sincronizar();
+    // Una interrupción durante el envío es ambigua. Nunca reenviar automáticamente.
+    comprobar(await db.from('avisos_whatsapp').update({ estado: 'ERROR', error: 'Envío interrumpido. Revise el chat de WhatsApp antes de pulsar Reintentar.' }).eq('estado', 'ENVIANDO'));
+    console.log('WhatsApp listo. Avisos automáticos activos.');
+    for (;;) {
+      try { await ciclo(); }
+      catch (e) { console.error('No se pudieron procesar los avisos:', String(e.message || e).slice(0, 160)); }
+      await esperar(60000);
+    }
+  } catch { console.error('No se pudo recuperar la cola. Se volverá a intentar al reiniciar.'); process.exit(1); }
 });
-
-await login();
-wa.initialize();
+process.on('SIGTERM', async () => { await wa.destroy(); process.exit(0); });
+process.on('SIGINT', async () => { await wa.destroy(); process.exit(0); });
+try { await login(); await wa.initialize(); }
+catch (e) { console.error(String(e.message || e).slice(0, 200)); process.exit(1); }

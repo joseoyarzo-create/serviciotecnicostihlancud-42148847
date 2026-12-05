@@ -1,6 +1,7 @@
 import { supabase } from '@/integrations/supabase/client';
 import { Cliente, Repuesto, FichaTecnica, ServicioItem, RepuestoFicha } from '@/types';
 import type { Json } from '@/integrations/supabase/types';
+import { estadoAlGuardar } from './estadoAutomatico';
 
 // Configuración
 export interface ConfigSistema {
@@ -465,6 +466,7 @@ export const getFichaById = async (id: string): Promise<FichaTecnica | null> => 
 };
 
 export const saveFicha = async (ficha: FichaTecnica): Promise<void> => {
+  ficha.estado = estadoAlGuardar(ficha.estado, ficha.repuestos, ficha.servicios);
   const fichaData = {
     numero_boleta: ficha.numeroBoleta,
     ...(ficha.origen ? { origen: ficha.origen } : {}),

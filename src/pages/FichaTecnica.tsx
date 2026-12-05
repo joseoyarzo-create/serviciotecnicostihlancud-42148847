@@ -248,6 +248,7 @@ const FichaTecnicaPage = () => {
       };
 
       await saveFicha(ficha);
+      setEstado(ficha.estado);
 
       // Generate document based on type
       if (type === 'pdf') {
