@@ -10,8 +10,11 @@ describe('Estado al guardar la ficha', () => {
   test('un servicio realizado sin repuestos pasa a LISTO', () => {
     assert.equal(estadoAlGuardar('TALLER', [], [{ ...servicio, reparacion: true }]), 'LISTO');
   });
-  test('repuestos solos sin reparación marcada no terminan la ficha', () => {
-    assert.equal(estadoAlGuardar('TALLER', [pieza], [servicio]), 'TALLER');
+  test('un repuesto agregado basta para pasar a LISTO', () => {
+    assert.equal(estadoAlGuardar('TALLER', [pieza], [servicio]), 'LISTO');
+  });
+  test('en espera de repuesto, el repuesto solo no termina la ficha', () => {
+    assert.equal(estadoAlGuardar('ESPERA_REPUESTO', [pieza], [servicio]), 'ESPERA_REPUESTO');
   });
   test('filas predeterminadas sin trabajo no terminan la ficha', () => {
     assert.equal(estadoAlGuardar('TALLER', [], [servicio]), 'TALLER');
