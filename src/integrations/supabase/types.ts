@@ -394,6 +394,7 @@ export type Database = {
             }
           }
       eliminar_recepcion_digital: { Args: { _id: string }; Returns: undefined }
+      fecha_admite_aviso: { Args: { _fecha: string }; Returns: boolean }
       get_ficha_publica: {
         Args: { _token: string }
         Returns: {

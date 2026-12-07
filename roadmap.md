@@ -1,3 +1,11 @@
+# Revisión de estado y avisos desde 20-11-2026
+- [x] Confirmado: usar fecha de ingreso, inclusiva en hora de Chile.
+- [x] Un repuesto basta al guardar para pasar a LISTO.
+- [x] Filtro de fecha y recuperación de aviso al guardar LISTO sin duplicar.
+- [x] Guardado real y aviso único comprobados; 26 fichas elegibles actualizadas y encoladas.
+- [x] Cola verificada: 16 envíos previos, 26 pendientes nuevos y 1 error sin reintentar.
+- [ ] Confirmar envío y entrega de los 26 nuevos avisos: depende del bot en el PC del taller.
+
 # Automatización de WhatsApp
 - [x] Cambio a LISTO al guardar una reparación realizada, conservando LISTO/ENTREGADA.
 - [x] Vinculación del programa local mediante QR o código de teléfono.
