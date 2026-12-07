@@ -43,6 +43,13 @@
       "when": 1796608265726,
       "tag": "0005_avisos_fecha_ingreso_y_recuperacion_listo",
       "breakpoints": true
+    },
+    {
+      "idx": 6,
+      "version": "7",
+      "when": 1796647827677,
+      "tag": "0006_avisos_desde_reparacion_hoy",
+      "breakpoints": true
     }
   ]
 }
