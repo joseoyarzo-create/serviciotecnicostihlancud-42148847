@@ -11,6 +11,18 @@ test('límite diario por defecto: 40 mensajes', () => {
   assert.equal(limiteDiario('no'), 40);
   assert.equal(limiteDiario(0), 40);
   assert.equal(limiteDiario('12'), 12);
+  assert.equal(limiteDiario(80), 40);
+});
+test('confirmaciones manuales no consumen los 40 avisos automáticos', () => {
+  const enviado_at = '2026-12-08T15:00:00Z';
+  const automaticos = Array.from({ length: 39 }, (_, i) => ({ id: String(i), enviado_at, error: null }));
+  const manuales = Array.from({ length: 25 }, (_, i) => ({ id: 'manual' + i, enviado_at, error: 'Confirmado a mano' }));
+  assert.equal(contarEnviados([...automaticos, ...manuales], {}, '2026-12-08'), 39);
+  assert.equal(contarEnviados([...automaticos, ...manuales], { ultimo: { enviado_at } }, '2026-12-08'), 40);
+});
+test('comprobante automático sigue contando aunque la web confirme el mismo aviso', () => {
+  const enviado_at = '2026-12-08T15:00:00Z';
+  assert.equal(contarEnviados([{ id: 'a', enviado_at, error: 'Confirmado a mano' }], { a: { enviado_at } }, '2026-12-08'), 1);
 });
 test('reiniciar el bot no reinicia el límite de envíos del día', () => {
   const enviado_at = '2026-12-05T01:00:00Z';

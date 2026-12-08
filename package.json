@@ -5,7 +5,7 @@
   "type": "module",
   "scripts": {
     "dev": "vite",
-    "test": "bun test src/lib/estadoAutomatico.test.mjs && node --test bot/worker.test.js",
+    "test": "bun test src/lib/estadoAutomatico.test.mjs src/lib/stats.test.mjs && node --test bot/worker.test.js",
     "build": "vite build",
     "build:dev": "vite build --mode development",
     "lint": "eslint .",

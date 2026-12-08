@@ -1,4 +1,6 @@
-import { useEffect, useState } from 'react';
+import { useState } from 'react';
+import { useQuery } from '@tanstack/react-query';
+import { totalFicha as calcTotal, resumenMecanicos } from '@/lib/stats';
 import { getFichas } from '@/lib/cloudStorage';
 import { FichaTecnica } from '@/types';
 import Header from '@/components/Header';
@@ -46,12 +48,6 @@ import { FileDown } from 'lucide-react';
 import { useRef } from 'react';
 import StatsFallas from '@/components/StatsFallas';
 
-const calcTotal = (ficha: FichaTecnica) =>
-  ficha.repuestos.reduce(
-    (sum, r) => sum + (r.precioEditado ?? r.precio) * r.cantidad,
-    0
-  );
-
 const formatCLP = (amount: number) =>
   new Intl.NumberFormat('es-CL', {
     style: 'currency',
@@ -60,27 +56,12 @@ const formatCLP = (amount: number) =>
   }).format(amount);
 
 const Stats = () => {
-  const [fichas, setFichas] = useState<FichaTecnica[]>([]);
-  const [loading, setLoading] = useState(true);
+  const { data: fichas = [], isLoading: loading, error: loadError } = useQuery({ queryKey: ['fichas', 'estadisticas'], queryFn: getFichas });
   const [currentMonth, setCurrentMonth] = useState(new Date());
   const [selectedDay, setSelectedDay] = useState<Date | null>(null);
   const [exportingPdf, setExportingPdf] = useState(false);
   const chartsRef = useRef<HTMLDivElement>(null);
   const today = new Date();
-
-  useEffect(() => {
-    const loadData = async () => {
-      try {
-        const data = await getFichas();
-        setFichas(data);
-      } catch (error) {
-        console.error('Error loading stats:', error);
-      } finally {
-        setLoading(false);
-      }
-    };
-    loadData();
-  }, []);
 
   const monthStart = startOfMonth(currentMonth);
   const monthEnd = endOfMonth(currentMonth);
@@ -135,31 +116,16 @@ const Stats = () => {
   const isCurrentMonthShown = isSameMonth(currentMonth, today);
 
   // Estadísticas por mecánico
-  const mecanicos = Array.from(
-    new Set(fichas.map((f) => (f.tecnico || '').trim().toUpperCase()).filter(Boolean))
-  ).sort();
-  const statsPorMecanico = mecanicos.map((mec) => {
-    const fichasMec = fichas.filter(
-      (f) => (f.tecnico || '').trim().toUpperCase() === mec
-    );
-    const fichasMesMec = monthlyFichas.filter(
-      (f) => (f.tecnico || '').trim().toUpperCase() === mec
-    );
-    return {
-      mecanico: mec,
-      totalHistorico: fichasMec.reduce((s, f) => s + calcTotal(f), 0),
-      fichasHistorico: fichasMec.length,
-      totalMes: fichasMesMec.reduce((s, f) => s + calcTotal(f), 0),
-      fichasMes: fichasMesMec.length,
-      entregadas: fichasMec.filter((f) => f.estado === 'ENTREGADA').length,
-      enTaller: fichasMec.filter((f) => f.estado !== 'ENTREGADA').length,
-    };
-  });
+  const statsPorMecanico = resumenMecanicos(fichas, monthlyFichas);
   const mecanicoChartData = statsPorMecanico.map((s) => ({
     mecanico: s.mecanico,
     total: s.totalMes,
     fichas: s.fichasMes,
   }));
+
+  if (loadError) {
+    return <div><Header /><main className="container py-8"><p role="alert">No se pudieron cargar todas las fichas. Vuelva a abrir Estadísticas para reintentar.</p></main></div>;
+  }
 
   if (loading) {
     return (
@@ -327,7 +293,7 @@ const Stats = () => {
               <>
                 <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
                   {statsPorMecanico.map((s) => (
-                    <Card key={s.mecanico} className="border-primary/30">
+                    <Card key={s.mecanico} data-testid={`mecanico-${s.mecanico}`} className="border-primary/30">
                       <CardHeader className="pb-2">
                         <CardTitle className="text-lg flex items-center justify-between">
                           {s.mecanico}
@@ -345,10 +311,18 @@ const Stats = () => {
                           <span className="text-sm text-muted-foreground">Total histórico</span>
                           <span className="font-semibold">{formatCLP(s.totalHistorico)}</span>
                         </div>
-                        <div className="flex justify-between text-xs text-muted-foreground pt-1 border-t">
+                        <div className="flex justify-between items-baseline">
+                          <span className="text-sm text-muted-foreground">Total por servicio</span>
+                          <span className="font-semibold">{formatCLP(s.totalServicio)}</span>
+                        </div>
+                        <p className="text-xs text-muted-foreground">Servicios registrados en fichas históricas, sin repuestos. No confirma pago recibido.</p>
+                        <div className="flex flex-wrap justify-between gap-2 text-xs text-muted-foreground pt-2 border-t">
                           <span>{s.fichasHistorico} fichas en total</span>
                           <span>{s.entregadas} entregadas · {s.enTaller} en taller</span>
                         </div>
+                        <p className="text-xs text-muted-foreground">
+                          En taller: {s.enReparacion} en reparación · {s.esperaRepuesto} en espera de repuesto · {s.listas} listas para retirar
+                        </p>
                       </CardContent>
                     </Card>
                   ))}

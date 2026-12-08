@@ -20,3 +20,9 @@
 - [x] Validar persistencia, reintentos, permisos y regresiones; documentar límites de impresión real.
 - [x] Revisión solicitada: páginas existentes, suma/precios, guardado y permisos comprobados.
 - [ ] Impresión física Epson: requiere probar en el equipo real; verificar papel 80 mm (o 58), escala 100%, sin encabezados/pies ni márgenes del navegador.
+
+# Ajustes solicitados: estadísticas y cupo del bot
+- [x] Excluir confirmados a mano del cupo; conservar máximo 40.
+- [x] Total por servicio y conteos completos por mecánico, pantalla y PDF.
+- [x] Pruebas: 20 correctas; pantalla y PDF cotejados con las 772 fichas. ZIP actualizado preparado.
+- [ ] Envío real: requiere instalar actualización en el PC del taller.

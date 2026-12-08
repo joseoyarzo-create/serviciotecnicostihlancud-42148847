@@ -3,9 +3,7 @@ import autoTable from 'jspdf-autotable';
 import { format } from 'date-fns';
 import { es } from 'date-fns/locale';
 import { FichaTecnica } from '@/types';
-
-const calcTotal = (f: FichaTecnica) =>
-  f.repuestos.reduce((s, r) => s + (r.precioEditado ?? r.precio) * r.cantidad, 0);
+import { totalFicha as calcTotal, resumenMecanicos } from './stats';
 
 const fmtCLP = (n: number) =>
   new Intl.NumberFormat('es-CL', { style: 'currency', currency: 'CLP', minimumFractionDigits: 0 }).format(n);
@@ -55,11 +53,40 @@ export async function exportStatsToPdf(
 
   let cursorY = (pdf as unknown as { lastAutoTable: { finalY: number } }).lastAutoTable.finalY + 8;
 
+  // El mismo resumen y reglas que la pantalla; incluye fichas sin técnico.
+  pdf.setFont('helvetica', 'bold');
+  pdf.setFontSize(11);
+  pdf.text('Rendimiento por mecánico — histórico', 10, cursorY);
+  autoTable(pdf, {
+    startY: cursorY + 3,
+    head: [['Mecánico', 'Total histórico', 'Total por servicio', 'Fichas', 'Entregadas', 'En taller']],
+    body: resumenMecanicos(fichas, monthlyFichas).map(s => [
+      s.mecanico, fmtCLP(s.totalHistorico), fmtCLP(s.totalServicio),
+      String(s.fichasHistorico), String(s.entregadas),
+      `${s.enTaller}: ${s.enReparacion} reparación / ${s.esperaRepuesto} espera / ${s.listas} listas`,
+    ]),
+    theme: 'grid',
+    styles: { fontSize: 8 },
+    headStyles: { fillColor: [0, 0, 0], textColor: [255, 255, 255] },
+  });
+  cursorY = (pdf as unknown as { lastAutoTable: { finalY: number } }).lastAutoTable.finalY + 8;
+  pdf.setFont('helvetica', 'normal');
+  pdf.setFontSize(8);
+  pdf.text('Servicios registrados, sin repuestos. No confirma pago recibido.', 10, cursorY);
+  cursorY += 8;
+
   // Optional: charts screenshot
   if (chartElement) {
     try {
       const html2canvas = (await import('html2canvas')).default;
       const canvas = await html2canvas(chartElement, { scale: 2, backgroundColor: '#ffffff' });
+      const context = canvas.getContext('2d')!;
+      const pixels = context.getImageData(0, 0, canvas.width, canvas.height);
+      for (let i = 0; i < pixels.data.length; i += 4) {
+        const gris = Math.round(pixels.data[i] * 0.299 + pixels.data[i + 1] * 0.587 + pixels.data[i + 2] * 0.114);
+        pixels.data[i] = pixels.data[i + 1] = pixels.data[i + 2] = gris;
+      }
+      context.putImageData(pixels, 0, 0);
       const img = canvas.toDataURL('image/png');
       const imgW = W - 20;
       const imgH = (canvas.height * imgW) / canvas.width;

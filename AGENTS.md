@@ -6,3 +6,6 @@
 - Apply the automatic-ready rule in the shared ficha save function, not status-only updates; this covers document saves without changing historical records or manual status controls.
 - Install the WhatsApp worker per Windows user with portable Node, DPAPI credentials and a hidden startup supervisor; this avoids manual commands, plaintext passwords and duplicate processes.
 - Retain local WhatsApp send receipts and recover interrupted sends as errors, never automatic retries; this avoids duplicates when cloud synchronization or the PC fails.
+- Share mechanic service totals and status counts through `src/lib/stats.ts` for the screen and PDF; billed services live in ficha line items, not inspection checkboxes.
+- Fetch all ficha pages with stable ordering and fail on incomplete loads; statistics must never silently truncate history.
+- Exclude web notices marked `Confirmado a mano` from automatic daily quota, retaining deduplicated local receipts; manual confirmations must not consume the bot's 40-message ceiling.

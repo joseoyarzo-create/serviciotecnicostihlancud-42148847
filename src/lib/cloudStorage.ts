@@ -391,16 +391,20 @@ export const mergeClientes = async (keepId: string, mergeIds: string[]): Promise
 
 // Fichas Técnicas
 export const getFichas = async (): Promise<FichaTecnica[]> => {
-  const { data, error } = await supabase
-    .from('fichas')
-    .select('*')
-    .order('created_at', { ascending: false });
-  
-  if (error) {
-    console.error('Error fetching fichas:', error);
-    return [];
+  const data: import('@/integrations/supabase/types').Tables<'fichas'>[] = [];
+  const pageSize = 1000;
+  for (let from = 0; ; from += pageSize) {
+    const { data: page, error } = await supabase
+      .from('fichas')
+      .select('*')
+      .order('created_at', { ascending: false })
+      .order('id', { ascending: false })
+      .range(from, from + pageSize - 1);
+    if (error) throw error; // No mostrar un resumen parcial como si estuviera completo.
+    data.push(...(page || []));
+    if (!page || page.length < pageSize) break;
   }
-  
+
   return data.map(f => ({
     id: f.id,
     numeroBoleta: f.numero_boleta,

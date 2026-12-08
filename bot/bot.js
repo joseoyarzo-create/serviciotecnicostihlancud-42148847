@@ -61,8 +61,11 @@ async function ciclo() {
     // Volver a comprobar la pausa y el límite entre cada mensaje.
     const cfg = comprobar(await db.from('configuracion').select('valor').eq('id', 'whatsapp_bot_activo').maybeSingle());
     if (cfg?.valor === false) return;
-    const recientes = comprobar(await db.from('avisos_whatsapp').select('id, enviado_at').eq('estado', 'ENVIADO').gte('enviado_at', new Date(Date.now() - 48 * 3600000).toISOString())) || [];
-    if (contarEnviados(recientes, comprobantes) >= MAX_DIARIO) return;
+    const recientes = comprobar(await db.from('avisos_whatsapp').select('id, enviado_at, error').eq('estado', 'ENVIADO').gte('enviado_at', new Date(Date.now() - 48 * 3600000).toISOString())) || [];
+    if (contarEnviados(recientes, comprobantes) >= MAX_DIARIO) {
+      console.log(`Límite diario alcanzado: ${MAX_DIARIO} avisos automáticos. Los confirmados a mano no cuentan. Se reanuda el siguiente día en Chile.`);
+      return;
+    }
     const enviado = await enviarAviso({ db, wa, aviso, comprobantes, guardar });
     if (enviado) {
       console.log('Aviso enviado y registrado.');

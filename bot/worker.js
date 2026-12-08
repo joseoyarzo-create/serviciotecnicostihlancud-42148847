@@ -12,10 +12,10 @@ export function diaChile(fecha = new Date()) {
 }
 export function limiteDiario(valor) {
   const n = Number(valor ?? 40);
-  return Number.isInteger(n) && n > 0 ? n : 40;
+  return Number.isInteger(n) && n > 0 ? Math.min(n, 40) : 40;
 }
 export function contarEnviados(registros, comprobantes, dia = diaChile()) {
-  const ids = new Set(registros.filter(r => r.enviado_at && diaChile(new Date(r.enviado_at)) === dia).map(r => r.id));
+  const ids = new Set(registros.filter(r => r.error !== 'Confirmado a mano' && r.enviado_at && diaChile(new Date(r.enviado_at)) === dia).map(r => r.id));
   for (const [id, r] of Object.entries(comprobantes)) {
     if (diaChile(new Date(r.enviado_at)) === dia) ids.add(id);
   }
