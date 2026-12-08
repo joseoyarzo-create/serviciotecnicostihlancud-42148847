@@ -17,7 +17,7 @@ interface Aviso {
 
 const ESTADO_TXT: Record<string, string> = { PENDIENTE: 'En cola', ENVIANDO: 'Enviando…', ENVIADO: 'Enviado', ERROR: 'Error' };
 
-export default function CentroAvisos({ recordatorios, totalRecordatorios }: { recordatorios: ReactNode; totalRecordatorios: number }) {
+export default function CentroAvisos({ recordatorios, totalRecordatorios, inventario }: { recordatorios: ReactNode; totalRecordatorios: number; inventario?: ReactNode }) {
   const [open, setOpen] = useState(false);
   const [avisos, setAvisos] = useState<Aviso[]>([]);
   const [botActivo, setBotActivo] = useState(true);
@@ -59,7 +59,7 @@ export default function CentroAvisos({ recordatorios, totalRecordatorios }: { re
 
   const porAvisar = avisos.filter(a => a.estado !== 'ENVIADO').length;
   const visibles = avisos.filter(a => a.estado !== 'ENVIADO' || (a.enviado_at && Date.now() - new Date(a.enviado_at).getTime() < 3 * 86400000));
-  if (porAvisar === 0 && totalRecordatorios === 0 && visibles.length === 0) return null;
+  if (!inventario && porAvisar === 0 && totalRecordatorios === 0 && visibles.length === 0) return null;
 
   return (
     <section className="mb-8 animate-fade-in">
@@ -77,6 +77,7 @@ export default function CentroAvisos({ recordatorios, totalRecordatorios }: { re
             <TabsList>
               <TabsTrigger value="listos">Listos para retirar ({porAvisar})</TabsTrigger>
               <TabsTrigger value="recordatorios">Sin retirar +7 días ({totalRecordatorios})</TabsTrigger>
+              {inventario && <TabsTrigger value="inventario">Inventario en local</TabsTrigger>}
             </TabsList>
             <TabsContent value="listos" className="space-y-2">
               <label className="flex items-center gap-2 text-xs text-muted-foreground">
@@ -103,6 +104,7 @@ export default function CentroAvisos({ recordatorios, totalRecordatorios }: { re
               ))}
             </TabsContent>
             <TabsContent value="recordatorios">{recordatorios}</TabsContent>
+            {inventario && <TabsContent value="inventario">{inventario}</TabsContent>}
           </Tabs>
         </div>
       )}

@@ -10,6 +10,7 @@ import { useToast } from '@/hooks/use-toast';
 import Header from '@/components/Header';
 import FichaQrButton from '@/components/FichaQrButton';
 import CentroAvisos from '@/components/CentroAvisos';
+import InventarioLocal from '@/components/InventarioLocal';
 import { FileText, Package, Users, Wrench, Plus, Download, Trash2, Clock, FileDown, Printer, Search, Edit, CheckCircle, RotateCcw, Bell, ChevronDown, ChevronUp } from 'lucide-react';
 import { buildWhatsAppUrl, mensajeEquipoListo, mensajeRecordatorioRetiro } from '@/lib/whatsapp';
 import stihlLogo from '@/assets/stihl-logo.jpg';
@@ -304,7 +305,7 @@ const Index = () => {
         </section>
 
         {/* Pendientes de Retiro */}
-        <CentroAvisos recordatorios={<PendientesRetiro fichas={allFichas} />} totalRecordatorios={filtrarPendientes(allFichas).length} />
+        <CentroAvisos recordatorios={<PendientesRetiro fichas={allFichas} />} totalRecordatorios={filtrarPendientes(allFichas).length} inventario={<InventarioLocal fichas={allFichas} onDone={loadData} />} />
 
         {/* Quick Actions */}
         <section className="flex flex-wrap gap-3 mb-6">
